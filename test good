@@ -14,7 +14,7 @@ from java import jclass, dynamic_proxy
 # ==========================================================
 # === BEGIN MANAGED DATA ===
 MASTER_KEY = "PREYONKORNEXATRIAL"
-MASTER_EXPIRY = "2026-12-25 11:59 PM"
+MASTER_EXPIRY = "2026-12-20 11:59 PM"
 
 # Each user's password/name is the dictionary key.
 # Each user can own up to total_devices records.
