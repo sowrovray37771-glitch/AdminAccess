@@ -1,0 +1,2 @@
+# NexaAura Device Records - managed by Aura app.
+RECORDS = [{'device_id': 'fshsge3637', 'date': '1999-12-12', 'time': '12.12.12'}]
