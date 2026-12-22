@@ -22,7 +22,12 @@ ALLOWED_USERS = {'Sowrov12': {'expiry': '2027-01-15 02:00 PM',
                            'date': '2026-12-12',
                            'time': '13:25',
                            'name': 'fsgsgs'}]},
- 'Sumon55': {'expiry': '2027-02-15 11:59 PM', 'total_devices': 10, 'devices': []}}
+ 'Sumon55': {'expiry': '2027-02-15 11:59 PM',
+             'total_devices': 10,
+             'devices': [{'device_id': 'sujoy45633',
+                          'date': '2026-12-26',
+                          'time': '17:36',
+                          'name': 'sijuk'}]}}
 # === END MANAGED DATA ===
 
 CHANNEL_URL = "https://t.me/auranumberbot"
