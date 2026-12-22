@@ -13,33 +13,16 @@ from java import jclass, dynamic_proxy
 # through the GitHub Contents API. Keep the marker comments.
 # ==========================================================
 # === BEGIN MANAGED DATA ===
-MASTER_KEY = "PREYONKORNEXATRIAL"
-MASTER_EXPIRY = "2026-12-20 11:59 PM"
+MASTER_KEY = 'PREYONKORNEXATRIAL'
+MASTER_EXPIRY = '2026-12-20 11:59 PM'
 
-# Each user's password/name is the dictionary key.
-# Each user can own up to total_devices records.
-# Device expiry is controlled by that device's date + time.
-# 'name' is only a comment; it does not affect permission.
-ALLOWED_USERS = {
-    "Sowrov12": {
-        "expiry": "2027-01-15 02:00 PM",
-        "total_devices": 10,
-        "devices": [
-            # Example:
-            # {
-            #     "device_id": "410728cb4351e78c",
-            #     "date": "2027-01-10",
-            #     "time": "11:30 PM",
-            #     "name": "My phone",
-            # },
-        ],
-    },
-    "Sumon55": {
-        "expiry": "2027-02-15 11:59 PM",
-        "total_devices": 10,
-        "devices": [],
-    },
-}
+ALLOWED_USERS = {'Sowrov12': {'expiry': '2027-01-15 02:00 PM',
+              'total_devices': 10,
+              'devices': [{'device_id': 'sggsgshsj',
+                           'date': '2026-12-12',
+                           'time': '23:59',
+                           'name': 'suji'}]},
+ 'Sumon55': {'expiry': '2027-02-15 11:59 PM', 'total_devices': 10, 'devices': []}}
 # === END MANAGED DATA ===
 
 CHANNEL_URL = "https://t.me/auranumberbot"
