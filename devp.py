@@ -38,7 +38,9 @@ GITHUB_OWNER = "sowrovray37771-glitch"
 GITHUB_REPO = "AdminAccess"
 GITHUB_BRANCH = "main"
 GITHUB_FILE_PATH = "device_records.py"
-GITHUB_TOKEN = "PASTE_YOUR_FINE_GRAINED_TOKEN_HERE"
+# The value is entered at runtime in the GUI field labelled "Admin Id".
+# It is held in memory only and is not written to disk or to GitHub.
+_SESSION_ADMIN_ID = ""
 
 # Choose one: "MANAGER" opens the user/device GUI; "VERIFY" runs the old
 # subscription check for the current Android ID.
@@ -344,8 +346,8 @@ def record_is_active(record, now_bd):
 def github_config_check():
     if not GITHUB_OWNER or not GITHUB_REPO:
         raise RuntimeError("Set GITHUB_OWNER and GITHUB_REPO.")
-    if not GITHUB_TOKEN or GITHUB_TOKEN.startswith("PASTE_"):
-        raise RuntimeError("Aura script-এর GITHUB_TOKEN-এ Fine-grained token বসাও।")
+    if not _SESSION_ADMIN_ID or not _SESSION_ADMIN_ID.strip():
+        raise RuntimeError('Login screen-এর "Admin Id" ঘরে GitHub Fine-grained token দিতে হবে।')
 
 
 def github_file_api_url(include_ref=True):
@@ -367,7 +369,7 @@ def github_request(method, payload=None):
     github_config_check()
     headers = {
         "Accept": "application/vnd.github+json",
-        "Authorization": "Bearer " + GITHUB_TOKEN.strip(),
+        "Authorization": "Bearer " + _SESSION_ADMIN_ID.strip(),
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "NexaAura-Device-Manager/2.0",
     }
@@ -669,6 +671,7 @@ def _style_button(activity, button, color, text_color=COLOR_TEXT):
 
 
 def show_login_dialog():
+    """Ask for Admin Id (GitHub token) and the User's password-like name."""
     activity = get_main_activity()
     if activity is None:
         raise RuntimeError("Aura MainActivity is not available.")
@@ -682,13 +685,14 @@ def show_login_dialog():
     Color = jclass("android.graphics.Color")
     Gravity = jclass("android.view.Gravity")
     Typeface = jclass("android.graphics.Typeface")
+    InputType = jclass("android.text.InputType")
     OnClickListener = jclass("android.view.View$OnClickListener")
     OnCancelListener = jclass("android.content.DialogInterface$OnCancelListener")
     Runnable = jclass("java.lang.Runnable")
     ColorDrawable = jclass("android.graphics.drawable.ColorDrawable")
 
     done = threading.Event()
-    result = {"username": None, "error": None}
+    result = {"admin_id": None, "password": None, "error": None}
     proxies = []
 
     class BuildRunnable(dynamic_proxy(Runnable)):
@@ -711,7 +715,7 @@ def show_login_dialog():
                 root.addView(title, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
                 subtitle = TextView(activity)
-                subtitle.setText("Enter your assigned User Name")
+                subtitle.setText("Enter Admin Id and your assigned Password")
                 subtitle.setTextColor(Color.parseColor(COLOR_MUTED))
                 subtitle.setTextSize(13.0)
                 subtitle.setGravity(Gravity.CENTER)
@@ -719,15 +723,30 @@ def show_login_dialog():
                 sub_lp.setMargins(0, dp(activity, 8), 0, dp(activity, 16))
                 root.addView(subtitle, sub_lp)
 
-                field = EditText(activity)
-                field.setSingleLine(True)
-                field.setHint("User Name / Access Key")
-                field.setTextColor(Color.parseColor(COLOR_TEXT))
-                field.setHintTextColor(Color.parseColor(COLOR_MUTED))
-                field.setTextSize(16.0)
-                field.setPadding(dp(activity, 13), dp(activity, 11), dp(activity, 13), dp(activity, 11))
-                field.setBackground(make_background(activity, COLOR_INPUT, 10, "#475569"))
-                root.addView(field, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                def add_secret_field(label_text, hint_text):
+                    label = TextView(activity)
+                    label.setText(label_text)
+                    label.setTextColor(Color.parseColor(COLOR_TEXT))
+                    label.setTextSize(13.0)
+                    label.setTypeface(Typeface.DEFAULT_BOLD)
+                    label_lp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                    label_lp.setMargins(0, dp(activity, 7), 0, dp(activity, 5))
+                    root.addView(label, label_lp)
+
+                    field = EditText(activity)
+                    field.setSingleLine(True)
+                    field.setHint(hint_text)
+                    field.setTextColor(Color.parseColor(COLOR_TEXT))
+                    field.setHintTextColor(Color.parseColor(COLOR_MUTED))
+                    field.setTextSize(15.0)
+                    field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                    field.setPadding(dp(activity, 13), dp(activity, 11), dp(activity, 13), dp(activity, 11))
+                    field.setBackground(make_background(activity, COLOR_INPUT, 10, "#475569"))
+                    root.addView(field, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                    return field
+
+                admin_field = add_secret_field("Admin Id", "Enter Admin Id")
+                password_field = add_secret_field("Password", "Enter your assigned Password")
 
                 row = LinearLayout(activity)
                 row.setOrientation(LinearLayout.HORIZONTAL)
@@ -754,11 +773,16 @@ def show_login_dialog():
                         super().__init__()
 
                     def onClick(self, view):
-                        value = str(field.getText().toString()).strip()
-                        if not value:
-                            field.setError("User Name is required")
+                        admin_value = str(admin_field.getText().toString()).strip()
+                        password_value = str(password_field.getText().toString()).strip()
+                        if not admin_value:
+                            admin_field.setError("Admin Id is required")
                             return
-                        result["username"] = value
+                        if not password_value:
+                            password_field.setError("Password is required")
+                            return
+                        result["admin_id"] = admin_value
+                        result["password"] = password_value
                         if state["dialog"] is not None:
                             state["dialog"].dismiss()
                         done.set()
@@ -768,7 +792,8 @@ def show_login_dialog():
                         super().__init__()
 
                     def onClick(self, view):
-                        result["username"] = None
+                        result["admin_id"] = None
+                        result["password"] = None
                         if state["dialog"] is not None:
                             state["dialog"].dismiss()
                         done.set()
@@ -806,7 +831,138 @@ def show_login_dialog():
 
     activity.runOnUiThread(BuildRunnable())
     _wait_dialog(done, result)
-    return result["username"]
+    return result
+
+
+def show_admin_id_dialog():
+    """For VERIFY mode: ask only for Admin Id; Android ID is checked separately."""
+    activity = get_main_activity()
+    if activity is None:
+        raise RuntimeError("Aura MainActivity is not available.")
+
+    Builder = jclass("android.app.AlertDialog$Builder")
+    LinearLayout = jclass("android.widget.LinearLayout")
+    LayoutParams = jclass("android.widget.LinearLayout$LayoutParams")
+    TextView = jclass("android.widget.TextView")
+    EditText = jclass("android.widget.EditText")
+    Button = jclass("android.widget.Button")
+    Color = jclass("android.graphics.Color")
+    Typeface = jclass("android.graphics.Typeface")
+    InputType = jclass("android.text.InputType")
+    OnClickListener = jclass("android.view.View$OnClickListener")
+    OnCancelListener = jclass("android.content.DialogInterface$OnCancelListener")
+    Runnable = jclass("java.lang.Runnable")
+
+    done = threading.Event()
+    result = {"admin_id": None, "error": None}
+    refs = []
+
+    class BuildRunnable(dynamic_proxy(Runnable)):
+        def __init__(self):
+            super().__init__()
+
+        def run(self):
+            try:
+                root = LinearLayout(activity)
+                root.setOrientation(LinearLayout.VERTICAL)
+                root.setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 16))
+                root.setBackground(make_background(activity, COLOR_BG, 18, "#334155"))
+
+                title = TextView(activity)
+                title.setText(APP_TITLE)
+                title.setTextColor(Color.parseColor(COLOR_TEXT))
+                title.setTextSize(20.0)
+                title.setTypeface(Typeface.DEFAULT_BOLD)
+                root.addView(title, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
+                label = TextView(activity)
+                label.setText("Admin Id")
+                label.setTextColor(Color.parseColor(COLOR_TEXT))
+                label.setTextSize(13.0)
+                label.setTypeface(Typeface.DEFAULT_BOLD)
+                label_lp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                label_lp.setMargins(0, dp(activity, 12), 0, dp(activity, 5))
+                root.addView(label, label_lp)
+
+                field = EditText(activity)
+                field.setSingleLine(True)
+                field.setHint("Enter Admin Id")
+                field.setTextColor(Color.parseColor(COLOR_TEXT))
+                field.setHintTextColor(Color.parseColor(COLOR_MUTED))
+                field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                field.setPadding(dp(activity, 13), dp(activity, 11), dp(activity, 13), dp(activity, 11))
+                field.setBackground(make_background(activity, COLOR_INPUT, 10, "#475569"))
+                root.addView(field, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
+                row = LinearLayout(activity)
+                row.setOrientation(LinearLayout.HORIZONTAL)
+                row_lp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                row_lp.setMargins(0, dp(activity, 14), 0, 0)
+                root.addView(row, row_lp)
+
+                go = Button(activity)
+                go.setText("CONTINUE")
+                _style_button(activity, go, COLOR_BLUE)
+                row.addView(go, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.0))
+
+                close = Button(activity)
+                close.setText("CLOSE")
+                _style_button(activity, close, "#475569")
+                close_lp = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.0)
+                close_lp.setMargins(dp(activity, 8), 0, 0, 0)
+                row.addView(close, close_lp)
+
+                state = {"dialog": None}
+
+                class GoListener(dynamic_proxy(OnClickListener)):
+                    def __init__(self):
+                        super().__init__()
+
+                    def onClick(self, view):
+                        value = str(field.getText().toString()).strip()
+                        if not value:
+                            field.setError("Admin Id is required")
+                            return
+                        result["admin_id"] = value
+                        if state["dialog"] is not None:
+                            state["dialog"].dismiss()
+                        done.set()
+
+                class CloseListener(dynamic_proxy(OnClickListener)):
+                    def __init__(self):
+                        super().__init__()
+
+                    def onClick(self, view):
+                        done.set()
+                        if state["dialog"] is not None:
+                            state["dialog"].dismiss()
+
+                class CancelListener(dynamic_proxy(OnCancelListener)):
+                    def __init__(self):
+                        super().__init__()
+
+                    def onCancel(self, dialog):
+                        done.set()
+
+                listeners = [GoListener(), CloseListener(), CancelListener()]
+                refs.extend(listeners)
+                go.setOnClickListener(listeners[0])
+                close.setOnClickListener(listeners[1])
+
+                builder = Builder(activity)
+                builder.setView(root)
+                builder.setCancelable(True)
+                builder.setOnCancelListener(listeners[2])
+                dialog = builder.create()
+                state["dialog"] = dialog
+                dialog.show()
+            except Exception as exc:
+                result["error"] = str(exc)
+                done.set()
+
+    activity.runOnUiThread(BuildRunnable())
+    _wait_dialog(done, result)
+    return result["admin_id"]
 
 
 def show_input_dialog(username, user_config, records):
@@ -1412,32 +1568,33 @@ def verify_subscription():
 # DEVICE MANAGER GUI FLOW
 # ==========================================================
 def run_device_manager():
-    """Login by User Name, then manage only that User's device rows."""
-    try:
-        github_config_check()
-        # Confirm repository/file is reachable before asking for a User Name.
-        github_load_data()
-    except Exception as exc:
-        show_alert("GitHub Connection Error", str(exc))
-        print("GitHub Connection Error:", exc)
-        return
+    """Ask for Admin Id + User Password, then manage only that User's records."""
+    global _SESSION_ADMIN_ID
 
     while True:
         try:
-            username_input = show_login_dialog()
-            if not username_input:
+            credentials = show_login_dialog()
+            if not credentials or not credentials.get("admin_id"):
+                _SESSION_ADMIN_ID = ""
                 print("NexaAura closed.")
                 return
 
+            # Admin Id is the GitHub fine-grained token. It is memory-only.
+            _SESSION_ADMIN_ID = str(credentials["admin_id"]).strip()
+            password_input = str(credentials.get("password") or "").strip()
+
+            # Fetch repository data only after the Admin Id has been entered.
             data, _ = github_load_data()
-            user_name, user_config = find_user_config(data, username_input)
+            user_name, user_config = find_user_config(data, password_input)
             if not user_name:
-                show_alert("Access Denied", "User Name not found. Contact Admin.")
+                _SESSION_ADMIN_ID = ""
+                show_alert("Access Denied", "Password is incorrect or User is not allowed.")
                 continue
 
             now_bd = require_online_time()
             active, expiry = user_is_active(user_config, now_bd)
             if not active:
+                _SESSION_ADMIN_ID = ""
                 show_alert(
                     "User Expired",
                     "{} access expired on {} (BD).".format(
@@ -1446,7 +1603,7 @@ def run_device_manager():
                 )
                 continue
 
-            # Username session stays only in memory; app restart asks for login again.
+            # Session and Admin Id remain in memory only while this login is active.
             logout = False
             while not logout:
                 try:
@@ -1546,10 +1703,35 @@ def run_device_manager():
                     print("Session error:", exc)
                     logout = True
 
+            # Require Admin Id and Password again after logout.
+            _SESSION_ADMIN_ID = ""
+
         except Exception as exc:
-            show_alert("Login Error", str(exc))
+            _SESSION_ADMIN_ID = ""
+            show_alert("Login / GitHub Error", str(exc))
             print("Login error:", exc)
-            return
+            # Let the user re-enter the Admin Id if a token was invalid or network failed.
+            continue
+
+
+def run_subscription_verification():
+    """Prompt for Admin Id at runtime, then run the original Android-ID check."""
+    global _SESSION_ADMIN_ID
+    try:
+        _SESSION_ADMIN_ID = str(show_admin_id_dialog() or "").strip()
+        if not _SESSION_ADMIN_ID:
+            print("Verification cancelled.")
+            return False
+        if verify_subscription():
+            # Put/call the original app automation steps here after successful verification.
+            return True
+        return False
+    except Exception as exc:
+        show_alert("Verification Error", str(exc))
+        print("Verification error:", exc)
+        return False
+    finally:
+        _SESSION_ADMIN_ID = ""
 
 
 # ==========================================================
@@ -1559,7 +1741,7 @@ if __name__ == "__main__":
     if str(RUN_MODE).strip().upper() == "MANAGER":
         run_device_manager()
     elif str(RUN_MODE).strip().upper() == "VERIFY":
-        if verify_subscription():
+        if run_subscription_verification():
             # Put the app's existing automation steps here, or call them here.
             pass
     else:
