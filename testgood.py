@@ -18,11 +18,7 @@ MASTER_EXPIRY = '2026-12-20 11:59 PM'
 
 ALLOWED_USERS = {'Sowrov12': {'expiry': '2027-01-15 02:00 PM',
               'total_devices': 10,
-              'devices': [{'device_id': 'sggsgshsj',
-                           'date': '2026-12-12',
-                           'time': '23:59',
-                           'name': 'suji'},
-                          {'device_id': 'gshshsfd3737',
+              'devices': [{'device_id': 'gshshsfd3737',
                            'date': '2026-12-12',
                            'time': '13:25',
                            'name': 'fsgsgs'}]},
