@@ -37,8 +37,8 @@ except Exception:
 GITHUB_OWNER = "sowrovray37771-glitch"
 GITHUB_REPO = "AdminAccess"
 GITHUB_BRANCH = "main"
-GITHUB_FILE_PATH = "devp.py"
-GITHUB_TOKEN = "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"
+GITHUB_FILE_PATH = "device_records.py"
+GITHUB_TOKEN = "PASTE_YOUR_FINE_GRAINED_TOKEN_HERE"
 
 # Choose one: "MANAGER" opens the user/device GUI; "VERIFY" runs the old
 # subscription check for the current Android ID.
